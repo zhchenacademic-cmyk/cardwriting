@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>卡牌寫作</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    font-family:"Noto Sans TC","Microsoft JhengHei","PingFang TC","Noto Serif TC",sans-serif;
+    color:#3b2a20;height:100vh;overflow:hidden;
+    background:radial-gradient(1200px 500px at 50% -10%, #fbe3c7 0%, transparent 70%), linear-gradient(#f9f2e8,#f1e4d2);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 20px;
+  }
+  h1{margin:0 0 clamp(14px,3vh,32px);font-size:clamp(26px,3.4vw,40px);letter-spacing:.2em;font-family:"Noto Serif TC","PMingLiU",serif}
+  .lead{margin:0 0 32px;color:#8a7362;letter-spacing:.12em}
+  .games{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;width:100%;max-width:1180px}
+  .game{display:flex;flex-direction:column;align-items:center;text-decoration:none;color:inherit;
+    background:#fff;border:1px solid #e6d6c0;border-radius:18px;padding:22px 20px 20px;
+    box-shadow:0 8px 24px rgba(90,50,20,.12);transition:transform .2s,box-shadow .2s}
+  .game:hover,.game:focus-visible{transform:translateY(-6px);box-shadow:0 16px 36px rgba(90,50,20,.22);outline:none}
+  .game .pic{width:100%;height:min(26vw,320px,calc(100vh - 330px));min-height:120px;display:flex;align-items:center;justify-content:center}
+  .game img{max-width:100%;max-height:100%;object-fit:contain;transition:transform .25s}
+  .game:hover img{transform:scale(1.04)}
+  .game h2{margin:16px 0 4px;font-size:24px;letter-spacing:.18em}
+  .game p{margin:0;color:#8a7362;font-size:15px;letter-spacing:.08em}
+  .game .go{margin-top:14px;padding:7px 22px;border-radius:999px;background:#8b5a34;color:#fff;font-size:15px;letter-spacing:.1em}
+  .game:hover .go{background:#74492a}
+  /* 手機直排時內容較長，才允許捲動 */
+  @media (max-width:760px){ body{height:auto;min-height:100vh;overflow:auto} .games{grid-template-columns:1fr;max-width:420px} .game .pic{height:260px} }
+</style>
+</head>
+<body>
+  <h1>卡牌寫作</h1>
+  <main class="games">
+    <a class="game" href="02-1_議起上奏(議論文)/互動網頁/index.html">
+      <div class="pic"><img src="02-1_議起上奏(議論文)/互動網頁/images/box.jpg" alt="議起上奏桌遊盒"></div>
+      <h2>議起上奏</h2><p>藉事說理｜興趣</p><span class="go">開始使用</span>
+    </a>
+    <a class="game" href="02-2_曲水流觴(記敘文)/互動網頁/index.html">
+      <div class="pic"><img src="02-2_曲水流觴(記敘文)/互動網頁/images/box.jpg" alt="曲水流觴桌遊盒"></div>
+      <h2>曲水流觴</h2><p>藉景抒情｜高美濕地</p><span class="go">開始使用</span>
+    </a>
+    <a class="game" href="02-3_時光快門(抒情文)/互動網頁/index.html">
+      <div class="pic"><img src="02-3_時光快門(抒情文)/互動網頁/images/box.jpg" alt="時光快門桌遊盒"></div>
+      <h2>時光快門</h2><p>藉事抒情｜料理</p><span class="go">開始使用</span>
+    </a>
+  </main>
+</body>
+</html>

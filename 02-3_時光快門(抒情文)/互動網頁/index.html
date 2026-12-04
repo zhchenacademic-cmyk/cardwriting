@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>時光快門｜料理 選卡</title>
+<style>
+  :root{
+    --ink:#3b2a20; --line:#e6d6c0; --wood:#8b5a34;
+    --c1:#e2432f;   /* (2) 特寫卡 */
+    --c2:#1f7fa8;   /* (3) 特寫卡 */
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    font-family:"Noto Sans TC","Microsoft JhengHei","PingFang TC","Noto Serif TC",sans-serif;
+    color:var(--ink);
+    background:radial-gradient(1200px 500px at 50% -10%, #fde9cf 0%, transparent 70%), linear-gradient(#faf3ea,#f2e6d6);
+    min-height:100vh;
+  }
+  .wrap{max-width:1280px;margin:0 auto;padding:20px 20px 48px}
+
+  /* ---------- 情境圖 ---------- */
+  .scene{position:relative;border-radius:14px;overflow:hidden;box-shadow:0 10px 30px rgba(90,50,20,.25);background:#f3e3cc}
+  .scene img{display:block;width:100%;height:auto;transition:filter .5s}
+  .scene.focus img{filter:saturate(.85) brightness(.8)}
+  .scene svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+  .ring{fill:none;stroke-linecap:round;stroke-dasharray:26 22;animation:fadein .6s ease-out forwards;opacity:0}
+  @keyframes fadein{to{opacity:1}}
+  .tag text{font-weight:700;fill:#fff;font-family:inherit;letter-spacing:2px}
+  .tag{opacity:0;animation:fadein .4s .5s ease-out forwards}
+
+  /* 背景音樂開關 */
+  /* 回首頁按鈕（左上角） */
+  .home{position:absolute;left:12px;top:12px;z-index:2;display:flex;align-items:center;gap:4px;text-decoration:none;
+    background:rgba(255,255,255,.9);border-radius:999px;padding:6px 14px;font-size:14px;color:#3b2a20;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+  .home:hover{background:#fff}
+  .music{position:absolute;right:12px;top:12px;display:flex;align-items:center;gap:6px;
+    background:rgba(255,255,255,.9);border:none;border-radius:999px;padding:6px 14px;font:inherit;font-size:14px;color:var(--ink);cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+  .music:hover{background:#fff}
+  .music .bars{display:inline-flex;align-items:flex-end;gap:2px;height:12px}
+  .music .bars i{width:3px;height:4px;background:var(--wood);border-radius:1px}
+  .music.on .bars i{animation:eq 1s ease-in-out infinite}
+  .music.on .bars i:nth-child(2){animation-delay:.25s}
+  .music.on .bars i:nth-child(3){animation-delay:.5s}
+  @keyframes eq{0%,100%{height:3px}50%{height:12px}}
+
+  /* ---------- 四疊卡牌 ---------- */
+  .table{margin-top:22px;display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+  .deck{background:rgba(255,255,255,.55);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;align-items:center}
+  .deck.c1{box-shadow:inset 0 4px 0 var(--c1)}
+  .deck.c2{box-shadow:inset 0 4px 0 var(--c2)}
+  .deck-title{margin-bottom:10px;font-size:18px;font-weight:700;letter-spacing:.15em}
+  .slot{position:relative;width:100%;aspect-ratio:367/514;cursor:pointer;perspective:1200px}
+  .empty-slot{position:absolute;inset:0;border:2px dashed #cbb69c;border-radius:10px;background:rgba(255,255,255,.35);transition:background .2s,border-color .2s}
+  .slot:hover .empty-slot{background:rgba(255,255,255,.7);border-color:var(--wood)}
+  .chosen{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .6s}
+  .chosen.flipped{transform:rotateY(180deg)}
+  .chosen .face{position:absolute;inset:0;border-radius:10px;background:center/cover;backface-visibility:hidden;box-shadow:0 6px 16px rgba(0,0,0,.25)}
+  .chosen .back{transform:rotateY(180deg)}
+
+  /* 自己寫：空白底圖 + 直式輸入（字級依原卡實測 367×514：字高約 25px、字距 28px、行距 55px、首字 y≈102、最右欄中心 x≈260） */
+  .custom{position:absolute;inset:0;border-radius:10px;background:center/cover;box-shadow:0 6px 16px rgba(0,0,0,.25);container-type:size;cursor:text}
+  .custom .writer{
+    position:absolute;top:19.3%;bottom:13%;right:21.7%;left:16%;
+    writing-mode:vertical-rl;text-orientation:upright;
+    font-size:5.06cqh;line-height:2.115;letter-spacing:.077em;font-weight:700;
+    outline:none;overflow:hidden;white-space:pre-wrap;word-break:break-all;border-radius:6px;
+  }
+  .custom.person  .writer{color:#1d4a3b}
+  .custom.closeup .writer{color:#87653c}
+  .custom.emotion .writer{color:#7d343d}
+  .custom .writer:focus{background:rgba(255,255,255,.35);box-shadow:0 0 0 2px rgba(0,0,0,.12)}
+  .custom .writer:empty::before{content:"在這裡寫下你的句子";opacity:.45}
+
+  .actions{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap;justify-content:center;min-height:34px}
+  button{font:inherit;font-size:14px;border:1px solid #c9b39a;background:#fff;color:var(--ink);padding:5px 12px;border-radius:8px;cursor:pointer}
+  button:hover{background:#fbf3e8}
+
+  /* ---------- 選卡視窗 ---------- */
+  dialog{border:none;border-radius:16px;padding:0;max-width:min(1100px,94vw);width:100%;background:#faf3ea;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+  dialog::backdrop{background:rgba(30,18,10,.55)}
+  .dlg-head{display:flex;align-items:center;justify-content:space-between;padding:14px 20px;border-bottom:1px solid var(--line)}
+  .dlg-head h3{margin:0;font-size:20px;letter-spacing:.12em}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px;padding:18px 20px 22px;max-height:75vh;overflow:auto}
+  .pick{position:relative;border-radius:10px;cursor:pointer;transition:transform .15s}
+  .pick img{display:block;width:100%;aspect-ratio:367/514;border-radius:10px;box-shadow:0 3px 10px rgba(0,0,0,.25)}
+  .pick:hover{transform:translateY(-4px)}
+  .pick.current{outline:4px solid var(--wood);outline-offset:3px}
+  .pick.taken{cursor:not-allowed;transform:none}
+  .pick.taken img{filter:grayscale(1) brightness(.6)}
+  .pick.taken::after{content:attr(data-taken);position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(255,255,255,.92);padding:6px 10px;border-radius:8px;font-size:13px;white-space:nowrap}
+
+  @media (max-width:820px){ .table{grid-template-columns:repeat(2,1fr)} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section class="scene" id="scene">
+    <a class="home" href="../../index.html">← 回首頁</a>
+    <img id="sceneImg" src="images/dinner-table.jpg" alt="水彩風格的熱鬧家庭團圓飯：阿公、阿嬤、爸媽和三個小孩圍著有轉盤的圓桌，桌上擺著佛跳牆、黃金炒飯、滷豬腳、滿餡粽子、客家小炒、咖哩白飯、海鮮湯麵、紅燒魚、東坡肉、手工水餃">
+    <svg id="overlay" viewBox="0 0 3168 1344" preserveAspectRatio="none" aria-hidden="true"></svg>
+    <button class="music" id="musicBtn" aria-pressed="false"><span class="bars"><i></i><i></i><i></i></span><span id="musicLabel">背景音樂：關</span></button>
+  </section>
+
+  <!-- DOM 由左到右：(4) 情感、(3) 特寫、(2) 特寫、(1) 人事（畫面上由右到左依序為 1、2、3、4） -->
+  <section class="table" id="table"></section>
+</div>
+
+<dialog id="picker">
+  <div class="dlg-head"><h3 id="pickTitle">選擇卡牌</h3><button id="pickClose">關閉</button></div>
+  <div class="grid" id="pickGrid"></div>
+</dialog>
+
+<script>
+const CARD_DIR = "images/cards/";
+const BLANK_DIR = "images/blank-cards/";
+const front = (pool, i) => `${CARD_DIR}${pool}-${String(i + 1).padStart(2, "0")}.jpg`;
+const back  = pool => `${CARD_DIR}${pool}-back.jpg`;
+
+/* 情境圖中每道菜的圈選位置 [cx, cy, rx, ry]（座標以 1600×700 為準）；tag 為名稱標籤位置，預設在圈上方 */
+const SCENE_W = 3168, SCENE_H = 1344;   // AI 生圖 dinner-table.jpg 的原始尺寸
+const OBJ = {   // tag：名稱標籤位置（預設圈上方；below 下方；left 左側；inside 圈內下緣）；dx：標籤左右微調
+  "東坡肉":   {shape:[904,849,150,88],   dx:-120},
+  "客家小炒": {shape:[1187,738,168,74]},
+  "海鮮湯麵": {shape:[1815,705,120,72]},
+  "佛跳牆":   {shape:[1525,815,150,135], tag:"inside"},
+  "紅燒魚":   {shape:[2140,775,190,72],  dx:120},
+  "黃金炒飯": {shape:[2392,918,200,74],  tag:"left"},
+  "咖哩白飯": {shape:[2318,1085,218,84], tag:"below"},
+  "滷豬腳":   {shape:[850,1040,212,88],  tag:"below"},
+  "滿餡粽子": {shape:[1325,1135,265,104], tag:"below"},
+  "手工水餃": {shape:[1860,1181,226,105], tag:"below"},
+};
+
+/* 卡牌：依卡牌編號排序；特寫卡的 dish 為情境圖中要圈選的料理 */
+const CARDS = {
+  person:  ["餐館飯菜","超商年菜","大病一場","麵攤湯麵","離家在外","巷口餐館","逛菜市場"].map(t => ({t})),
+  closeup: ["佛跳牆","黃金炒飯","滷豬腳","滿餡粽子","客家小炒","咖哩白飯","海鮮湯麵","紅燒魚","東坡肉","手工水餃"].map(t => ({t, dish:t})),
+  emotion: ["舌尖美味","拭淚回味","幸福味道","神情笑意","勾起思念","懷念當年"].map(t => ({t})),
+};
+
+/* 四疊：order 為閱讀順序（右→左）；畫面由左到右排列時反轉 */
+const DECKS = [
+  {id:"p",  name:"人事卡", time:"今", pool:"person",  order:1, cls:""},
+  {id:"t1", name:"特寫卡", time:"昔", pool:"closeup", order:2, cls:"c1", color:"#e2432f"},
+  {id:"t2", name:"特寫卡", time:"昔", pool:"closeup", order:3, cls:"c2", color:"#1f7fa8"},
+  {id:"e",  name:"情感卡", time:"今", pool:"emotion", order:4, cls:""},
+];
+const deckLabel = d => `${d.order}-${d.name.replace("卡", "")}(${d.time})`;
+const state      = {p:null, t1:null, t2:null, e:null};   // 卡牌 index；"custom" 表示自己寫
+const flipped    = {p:false, t1:false, t2:false, e:false};
+const customText = {p:"", t1:"", t2:"", e:""};
+const prevCard   = {p:null, t1:null, t2:null, e:null};   // 按「自己寫」之前選的卡，供「返回」使用
+
+const otherClose = id => id === "t1" ? "t2" : id === "t2" ? "t1" : null;
+const deckEl = deck => table.children[DECKS.length - 1 - DECKS.indexOf(deck)];
+
+/* ---------- 卡牌區 ---------- */
+const table = document.getElementById("table");
+function renderDecks(){
+  table.innerHTML = "";
+  [...DECKS].reverse().forEach(deck => {
+    const sel = state[deck.id];
+    const el = document.createElement("div");
+    el.className = "deck " + deck.cls;
+    let slotHTML, actions = "";
+    if (sel === null) {
+      slotHTML = `<div class="empty-slot" aria-label="空的卡位，點擊選卡"></div>`;
+    } else if (sel === "custom") {
+      slotHTML = `<div class="custom ${deck.pool}" style="background-image:url('${BLANK_DIR}${deck.pool}-blank.jpg')">
+          <div class="writer" contenteditable="true" spellcheck="false" aria-label="${deck.name}自己寫"></div></div>`;
+      actions = `<button data-act="back">返回</button>`;
+    } else {
+      slotHTML = `<div class="chosen ${flipped[deck.id] ? "flipped" : ""}">
+          <div class="face" style="background-image:url('${front(deck.pool, sel)}')" role="img" aria-label="${CARDS[deck.pool][sel].t}"></div>
+          <div class="face back" style="background-image:url('${back(deck.pool)}')"></div></div>`;
+      actions = `<button data-act="write">自己寫</button>`;
+    }
+    el.innerHTML = `
+      <div class="deck-title">${deckLabel(deck)}</div>
+      <div class="slot" title="${sel === null ? "點擊選卡" : sel === "custom" ? "" : "點擊重選"}">${slotHTML}</div>
+      <div class="actions">${actions}</div>`;
+    el.querySelector(".slot").addEventListener("click", () => { if (sel !== "custom") openPicker(deck); });
+    const writer = el.querySelector(".writer");
+    if (writer) {
+      writer.textContent = customText[deck.id];
+      writer.addEventListener("input", () => { customText[deck.id] = writer.innerText.replace(/\n$/, ""); });
+      writer.addEventListener("paste", ev => {   // 只貼上純文字
+        ev.preventDefault();
+        document.execCommand("insertText", false, (ev.clipboardData || window.clipboardData).getData("text"));
+      });
+    }
+    el.querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+      const a = b.dataset.act;
+      if (a === "write") { prevCard[deck.id] = sel; choose(deck, "custom"); focusWriter(deck); }
+      if (a === "back") {
+        // 回到之前的卡；若那張已被另一疊特寫卡選走，則回到空卡位
+        const p = prevCard[deck.id], o = otherClose(deck.id);
+        choose(deck, p !== null && !(o && state[o] === p) ? p : null);
+      }
+    }));
+    table.appendChild(el);
+  });
+}
+function focusWriter(deck){
+  const w = deckEl(deck).querySelector(".writer");
+  if (!w) return;
+  w.focus();
+  const r = document.createRange(); r.selectNodeContents(w); r.collapse(false);
+  const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+}
+function choose(deck, idx){
+  state[deck.id] = idx;
+  flipped[deck.id] = false;
+  render();
+}
+
+/* ---------- 選卡視窗 ---------- */
+const dlg = document.getElementById("picker");
+const grid = document.getElementById("pickGrid");
+document.getElementById("pickClose").onclick = () => dlg.close();
+dlg.addEventListener("click", ev => { if (ev.target === dlg) dlg.close(); });
+function openPicker(deck){
+  document.getElementById("pickTitle").textContent = "選擇 " + deckLabel(deck);
+  grid.innerHTML = "";
+  const other = otherClose(deck.id);
+  CARDS[deck.pool].forEach((c, i) => {
+    const d = document.createElement("div");
+    d.className = "pick";
+    const taken = other && state[other] === i;
+    if (taken) { d.classList.add("taken"); d.dataset.taken = "已在 " + deckLabel(DECKS.find(x => x.id === other)); }
+    if (state[deck.id] === i) d.classList.add("current");
+    d.innerHTML = `<img src="${front(deck.pool, i)}" alt="${c.t}">`;
+    if (!taken) d.onclick = () => { choose(deck, i); dlg.close(); };
+    grid.appendChild(d);
+  });
+  dlg.showModal();
+}
+
+/* ---------- 情境圖圈選（虛線圓圈 + 名稱標籤；每道菜只圈一處） ---------- */
+const svg = document.getElementById("overlay");
+const NS = "http://www.w3.org/2000/svg";
+function renderOverlay(){
+  svg.innerHTML = "";
+  const active = DECKS.filter(d => d.pool === "closeup" && typeof state[d.id] === "number");
+  document.getElementById("scene").classList.toggle("focus", active.length > 0);
+  const fs = (window.innerWidth < 820 ? 36 : 26) * SCENE_W / 1600;   // 依情境圖寬度換算字級
+  active.forEach(deck => {
+    const name = CARDS.closeup[state[deck.id]].dish, o = OBJ[name];
+    const [cx, cy, rx, ry] = o.shape;
+    const el = document.createElementNS(NS, "ellipse");
+    Object.entries({cx, cy, rx, ry, stroke: deck.color, "stroke-width": 11, class: "ring"}).forEach(([a, v]) => el.setAttribute(a, v));
+    svg.appendChild(el);
+    const w = name.length * fs * 1.08 + fs * 1.1, h = fs * 1.7;
+    let x = cx + (o.dx || 0) - w / 2, y = cy - ry - h - 16;
+    if (o.tag === "below")  y = cy + ry + 16;
+    if (o.tag === "inside") y = cy + ry - h - ry * 0.12;
+    if (o.tag === "left")  { x = cx - rx - w - 16; y = cy - h / 2; }
+    if (o.tag === "right") { x = cx + rx + 16;     y = cy - h / 2; }
+    x = Math.min(Math.max(x, 8), SCENE_W - w - 8);
+    y = Math.min(Math.max(y, 8), SCENE_H - h - 8);
+    const g = document.createElementNS(NS, "g");
+    g.setAttribute("class", "tag");
+    g.innerHTML = `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${h/2}" fill="${deck.color}" opacity="0.92"></rect>
+                   <text x="${x + w/2}" y="${y + h/2 + fs*0.36}" font-size="${fs}" text-anchor="middle">${name}</text>`;
+    svg.appendChild(g);
+  });
+}
+let lastW = window.innerWidth;
+window.addEventListener("resize", () => {
+  if ((lastW < 820) !== (window.innerWidth < 820)) renderOverlay();
+  lastW = window.innerWidth;
+});
+
+function render(){ renderDecks(); renderOverlay(); }
+render();
+
+/* ---------- 背景音樂：以 Web Audio 即時合成的溫馨小曲（D 大調，約 92 BPM，電鋼琴音色 + 柔和和弦鋪底），不需音樂檔 ---------- */
+const BGM = (() => {
+  let ctx, master, bus, rv, noise, timer, on = false;
+  const BPM = 92, EIGHTH = 60 / BPM / 2, BAR = EIGHTH * 8;
+  const hz = m => 440 * Math.pow(2, (m - 69) / 12);
+  // 和弦進行 D – A – Bm – G（I–V–vi–IV），溫暖常見的流行抒情進行
+  const CHORDS = [[50, [62, 66, 69]], [45, [61, 64, 69]], [47, [59, 62, 66]], [43, [59, 62, 67]]];
+  // 旋律：每小節 [起始八分音符, 音高, 長度(八分音符)]；8 小節為一循環
+  const MELODY = [
+    [[0,66,2],[2,69,2],[4,74,3],[7,73,1]],
+    [[0,71,2],[2,69,2],[4,64,4]],
+    [[0,66,2],[2,69,2],[4,71,2],[6,74,2]],
+    [[0,74,3],[3,71,1],[4,69,4]],
+    [[0,78,2],[2,76,2],[4,74,2],[6,69,2]],
+    [[0,73,2],[2,76,2],[4,73,4]],
+    [[0,71,2],[2,74,2],[4,78,2],[6,76,2]],
+    [[0,74,4],[4,71,2],[6,69,2]],
+  ];
+  function build(){
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    master = ctx.createGain(); master.gain.value = 0; master.connect(ctx.destination);
+    // 輕微低通，讓整體聲音更柔和溫暖
+    const warm = ctx.createBiquadFilter(); warm.type = "lowpass"; warm.frequency.value = 4200; warm.connect(master);
+    bus = ctx.createGain(); bus.connect(warm);
+    const len = ctx.sampleRate * 2.4, buf = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = buf.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
+    rv = ctx.createConvolver(); rv.buffer = buf;
+    const wet = ctx.createGain(); wet.gain.value = 0.32; rv.connect(wet); wet.connect(warm);
+    noise = ctx.createBuffer(1, ctx.sampleRate * 0.2, ctx.sampleRate);
+    const nd = noise.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+  }
+  // 電鋼琴般的音色：柔和起音、較長的衰減
+  function tone(m, t, dur, vol, pan = 0, attack = 0.015, partials = [[1, 1], [2, 0.18], [3, 0.05]]){
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol, t + attack);
+    g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
+    partials.forEach(([mul, a]) => {
+      const o = ctx.createOscillator(), og = ctx.createGain();
+      o.frequency.value = hz(m) * mul; og.gain.value = a;
+      o.connect(og); og.connect(g); o.start(t); o.stop(t + dur + 0.05);
+    });
+    let out = g;
+    if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = pan; g.connect(p); out = p; }
+    out.connect(bus); out.connect(rv);
+  }
+  // 很輕的刷子聲（第 2、4 拍）
+  function brush(t, vol){
+    const s = ctx.createBufferSource(); s.buffer = noise;
+    const f = ctx.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = 3500; f.Q.value = 0.7;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.18);
+    s.connect(f); f.connect(g); g.connect(bus); s.start(t); s.stop(t + 0.2);
+  }
+  function playBar(i, t){
+    const [bass, chord] = CHORDS[i % 4];
+    // 低音：第 1 拍長音、第 3 拍輕點
+    tone(bass, t, BAR * 0.6, 0.16, 0, 0.02, [[1, 1], [2, 0.25]]);
+    tone(bass + 7, t + EIGHTH * 4, EIGHTH * 3, 0.08, 0, 0.02, [[1, 1], [2, 0.2]]);
+    // 和弦鋪底：整小節的柔和長音
+    chord.forEach((m, j) => tone(m, t, BAR * 1.05, 0.03, (j - 1) * 0.35, 0.25, [[1, 1], [2, 0.1]]));
+    // 分解和弦：八分音符輕輕撥動
+    [1, 3, 5, 7].forEach((e, k) => tone(chord[k % 3] + 12, t + EIGHTH * e, 0.6, 0.022, k % 2 ? 0.3 : -0.3));
+    // 主旋律
+    MELODY[i % 8].forEach(([s, m, l]) => tone(m, t + EIGHTH * s, Math.max(0.5, EIGHTH * l * 1.4), 0.12, 0.1));
+    brush(t + EIGHTH * 2, 0.035); brush(t + EIGHTH * 6, 0.035);
+  }
+  let nextBar = 0, barIdx = 0;
+  function schedule(){ while (nextBar < ctx.currentTime + 0.6) { playBar(barIdx++, nextBar); nextBar += BAR; } }
+  function start(){
+    if (!ctx) build();
+    ctx.resume();
+    nextBar = ctx.currentTime + 0.1; barIdx = 0;
+    master.gain.cancelScheduledValues(ctx.currentTime);
+    master.gain.setTargetAtTime(1.1, ctx.currentTime, 0.4);
+    clearInterval(timer); timer = setInterval(schedule, 150); schedule();
+    on = true; ui();
+  }
+  function stop(){
+    if (!ctx) return;
+    master.gain.cancelScheduledValues(ctx.currentTime);
+    master.gain.setTargetAtTime(0, ctx.currentTime, 0.3);
+    clearInterval(timer);
+    on = false; ui();
+  }
+  function ui(){
+    const b = document.getElementById("musicBtn");
+    b.classList.toggle("on", on); b.setAttribute("aria-pressed", on);
+    document.getElementById("musicLabel").textContent = "背景音樂：" + (on ? "開" : "關");
+  }
+  return {start, stop, toggle(){ on ? stop() : start(); }, get on(){ return on; }};
+})();
+document.getElementById("musicBtn").addEventListener("click", ev => {
+  ev.stopPropagation();
+  BGM.toggle();
+  try { localStorage.setItem("time-shutter-bgm", BGM.on ? "on" : "off"); } catch (_) {}
+});
+// 瀏覽器規定須有使用者操作才能播放聲音：第一次點擊頁面時自動開始（除非之前手動關掉）
+document.addEventListener("pointerdown", function first(ev){
+  document.removeEventListener("pointerdown", first, true);
+  let pref = null; try { pref = localStorage.getItem("time-shutter-bgm"); } catch (_) {}
+  if (pref !== "off" && !ev.target.closest("#musicBtn")) BGM.start();
+}, true);
+</script>
+</body>
+</html>
