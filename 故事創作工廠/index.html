@@ -1,0 +1,862 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>故事創作工廠</title>
+<style>
+:root{
+  --blue:#3076be; --red:#ba4240; --orange:#f4a43c; --ink:#22324a; --muted:#6b7590;
+  --top:#cee4f6; --bottom:#f6d6d2; --top-deep:#b8d2ee; --bottom-deep:#f0c0bc;
+  --top-t:#2868aa; --bottom-t:#b43c3a; --arrow:#5a6082; --paper:#fbfaf6; --line:#d9dce6;
+  --s1:#428ace; --s2:#5c78d2; --s3:#8a5cb4; --s4:#aa5096; --s5:#cc5450; --s6:#ba4240;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:"Microsoft JhengHei","微軟正黑體","PingFang TC","Noto Sans TC",sans-serif}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+
+/* header + steps */
+header{position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid var(--line);padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.logo{font-weight:700;font-size:20px;display:flex;align-items:center;gap:8px}
+nav.steps{display:flex;gap:6px;flex:1;justify-content:center;flex-wrap:wrap}
+nav.steps button{white-space:nowrap;border:2px solid #f0c24a;background:#fff4c2;border-radius:999px;padding:6px 16px;font-weight:700;color:#7a4300}
+nav.steps button.on{background:#ffcf3f;border-color:#e0a800;color:#4a2c00;box-shadow:0 2px 6px rgba(160,110,0,.25)}
+nav.steps button .ok{color:#3a9a5a;margin-left:4px}
+nav.steps button.on .ok{color:#2f7d46}
+.mode-sel{border:2px solid #8fb6e0;background:#e2eefa;border-radius:999px;padding:5px 12px;font-weight:700;color:#1d4f86;font-size:15px;cursor:pointer}
+.modes button{white-space:nowrap;border:2px solid #f0c24a;background:#fff4c2;border-radius:999px;padding:5px 14px;font-weight:700;color:#7a4300}
+.modes button.on{background:#ffcf3f;border-color:#e0a800;color:#4a2c00;box-shadow:0 2px 6px rgba(160,110,0,.25)}
+/* 三幕劇 / 故事山 chart: the picture with role chips over its labels */
+.chart.shape{aspect-ratio:1600/900}
+.chart.shape .shape-img{position:absolute;inset:0;width:100%;height:100%;border-radius:24px}
+/* 故事山: upright role cards (picture and flower on top, words below) */
+.role.vcard{flex-direction:column;justify-content:flex-start;gap:.35cqw;padding:1.6cqw .5cqw .6cqw;text-align:center}
+.role.vcard .face{width:6cqw;height:6cqw}
+.role.vcard .face.empty{font-size:3.4cqw}
+.role.vcard .rname{font-size:2.6cqw;font-weight:700;white-space:nowrap;line-height:1.1}
+.role.vcard .rname small{font-size:1.8cqw;margin-right:.3cqw}
+.role.vcard .mname{font-size:1.5cqw;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;line-height:1.1}
+.role.vcard .stage{left:50%;transform:translateX(-50%);white-space:nowrap}
+/* role boxes on the 三幕劇 / 故事山 pictures: the 英雄旅程 boxes, a size smaller */
+.role.sm{gap:.6cqw;padding:0 .6cqw;border-radius:1cqw}
+.role.sm .face{width:4cqw;height:4cqw}
+.role.sm .face.empty{font-size:2.6cqw}
+.role.sm .rname{font-size:2.2cqw}
+.role.sm .rname small{font-size:1.5cqw}
+.role.sm .mname{font-size:1.2cqw}
+.fl-dot.sm{width:3cqw;height:3cqw;font-size:1.6cqw}
+.schips.stack{flex-direction:column;align-items:center}
+.schip{display:flex;align-items:center;gap:.6cqw;background:#fff;border:.25cqw solid currentColor;border-radius:999px;padding:.3cqw 1.1cqw .3cqw .3cqw;box-shadow:0 .3cqw .8cqw rgba(0,0,0,.18);text-align:left}
+.schip:hover{transform:translateY(-2px)}
+.schip .face{width:3.6cqw;height:3.6cqw;border-radius:50%;flex:none;background:#eef center/cover no-repeat;display:grid;place-items:center;font-weight:700;font-size:2cqw;color:#9aa}
+.schip .t{display:flex;flex-direction:column;line-height:1.15}
+.schip .t b{font-size:1.5cqw;white-space:nowrap}
+.schip .t span{font-size:1.15cqw;color:#556;white-space:nowrap}
+.tools{display:flex;gap:6px}
+.tools button,.btn{white-space:nowrap;border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px 12px;font-size:14px}
+.btn.primary{background:var(--orange);border-color:var(--orange);color:#fff;font-weight:700;font-size:17px;padding:10px 22px;border-radius:999px}
+.btn.primary:disabled{background:#d8d8d8;border-color:#d8d8d8;cursor:not-allowed}
+main{max-width:1100px;margin:0 auto;padding:20px 16px 60px}
+section.step{display:none}
+section.step.on{display:block}
+h2{margin:4px 0 6px;font-size:24px}
+.hint{color:var(--muted);margin:0 0 16px}
+.next{display:flex;justify-content:center;gap:12px;margin-top:22px;flex-wrap:wrap}
+
+/* structure chart */
+.chart{position:relative;width:100%;max-width:920px;margin:0 auto;aspect-ratio:1125/700;container-type:inline-size;background:#fff;border-radius:24px;box-shadow:0 4px 18px rgba(40,50,80,.08)}
+.chart svg.bg{position:absolute;inset:0;width:100%;height:100%}
+.role{position:absolute;display:flex;align-items:center;gap:.8cqw;padding:0 .8cqw;border-radius:1.2cqw;color:#fff;border:.3cqw solid #fff;box-shadow:0 .3cqw .8cqw rgba(0,0,0,.15);text-align:left}
+.role.blue{background:var(--blue)} .role.red{background:var(--red)}
+button.role:hover{transform:translateY(-2px);box-shadow:0 .6cqw 1.4cqw rgba(0,0,0,.22)}
+.role .face{width:5.9cqw;height:5.9cqw;border-radius:50%;flex:none;background:#fff center/cover no-repeat;border:.25cqw solid #fff}
+.role .face.empty{background:rgba(255,255,255,.18);border:.25cqw dashed rgba(255,255,255,.9);display:grid;place-items:center;font-size:3.4cqw;font-weight:700}
+.role .txt{display:flex;flex-direction:column;line-height:1.15;min-width:0}
+.role .rname{font-weight:700;font-size:3cqw;white-space:nowrap}
+.role .rname small{font-size:2.1cqw;margin-right:.3cqw}
+.role .mname{font-size:1.55cqw;opacity:.95;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.role .stage{position:absolute;left:-1cqw;top:-2.2cqw;background:#fff;color:var(--ink);border-radius:999px;padding:.1cqw 1cqw;font-size:1.6cqw;font-weight:700;border:.2cqw solid currentColor}
+.world{position:absolute;display:grid;place-items:center;border-radius:.9cqw;font-weight:700;font-size:2.3cqw}
+
+/* picker */
+dialog{border:none;border-radius:20px;padding:0;width:min(980px,96vw);max-height:92vh;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+dialog::backdrop{background:rgba(20,30,50,.45)}
+.pk{display:flex;flex-direction:column;max-height:92vh}
+.pk-head{display:flex;gap:10px;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.pk-head h3{margin:0;font-size:20px;flex:1}
+.pk-head input{border:1px solid var(--line);border-radius:10px;padding:7px 12px;width:180px}
+.pk-body{display:flex;gap:16px;padding:16px 18px;overflow:auto}
+.grid{flex:1;display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:10px;align-content:start}
+.mon{border:2px solid transparent;background:#fff;border-radius:14px;padding:6px;text-align:center;position:relative}
+.mon img{width:100%;aspect-ratio:1;border-radius:10px;display:block}
+.mon b{display:block;font-size:14px;margin-top:4px}
+.mon.sel{border-color:var(--orange);background:#fff7ec}
+.mon .used{position:absolute;top:4px;right:4px;background:var(--ink);color:#fff;font-size:11px;border-radius:6px;padding:1px 5px}
+.detail{width:260px;flex:none;position:sticky;top:0;align-self:flex-start}
+.detail img{width:100%;border-radius:12px;box-shadow:0 4px 14px rgba(0,0,0,.15)}
+.detail label{display:block;margin:10px 0 4px;font-weight:700;font-size:14px}
+.detail input{width:100%;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.detail .btn.primary{width:100%;margin-top:10px}
+.detail .empty-msg{color:var(--muted);padding:30px 10px;text-align:center;border:2px dashed var(--line);border-radius:14px}
+
+/* outline cards (介面3) */
+.title-row{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.title-row label{display:flex;flex-direction:column;gap:4px;font-weight:700;flex:1;min-width:200px}
+.title-row input,.title-row select{border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:18px;background:#fff;font-weight:400}
+.title-row input::placeholder{font-weight:400;color:#9aa2b6}
+.band{border-radius:18px;padding:30px 16px 16px;display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:18px;position:relative}
+.band.top{background:#dcebf3} .band.bottom{background:#f2dcdc}
+.band .wname{position:absolute;top:6px;left:16px;font-weight:700;font-size:14px}
+.band.top .wname{color:var(--top-t)} .band.bottom .wname{color:var(--bottom-t)}
+.card{background:#fff;border:2px solid #3e5f8e;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.card .head{display:flex;align-items:center;gap:8px}
+.card .stage-tag{font-weight:700;font-size:22px;color:#fff;border-radius:12px;padding:2px 12px;border:2px solid #fff;box-shadow:0 0 0 2px #3e5f8e}
+.card .stage-tag.blue{background:#4f7fbc} .card .stage-tag.red{background:#d48582}
+.card .who{display:flex;align-items:center;gap:6px;margin-left:auto;color:#fff;border-radius:10px;padding:3px 10px 3px 3px;font-weight:700;font-size:15px}
+.card .who.blue{background:#1d4f86} .card .who.red{background:#8e2c2a}
+.card .who img,.card .who .ph{width:34px;height:34px;border-radius:50%;background:#fff;object-fit:cover}
+.card .who .ph{display:grid;place-items:center;color:var(--muted)}
+.card .q{margin:0;font-size:15px;color:#33415c}
+.card .q b{background:#1a2a8a;color:#fff;padding:0 4px;margin-right:6px;font-size:13px}
+.card .trait{font-size:13px;color:var(--muted);background:#f6f4ee;border-radius:8px;padding:4px 8px}
+.card textarea{width:100%;border:none;border-bottom:2px dotted #b9c2d6;background:repeating-linear-gradient(transparent 0 29px,#e4e8f0 29px 30px);line-height:30px;resize:vertical;min-height:62px;padding:0 2px;outline:none}
+.card textarea.full{min-height:122px;border:1px solid var(--line);border-radius:8px;padding:2px 8px;background:repeating-linear-gradient(transparent 0 29px,#eef0f5 29px 30px)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.patterns{display:flex;flex-wrap:wrap;align-items:center;gap:6px;background:#f3f8ee;border-radius:10px;padding:6px 10px}
+.patterns b{font-size:13px;color:#3d6b2a}
+.patterns button{border:1.5px solid #9cc786;background:#fff;border-radius:999px;padding:3px 12px;font-size:14px;font-weight:700;color:#3d6b2a}
+.patterns button:hover{background:#e6f2dc}
+.patterns span{font-size:12px;color:var(--muted)}
+.chips button{border:1px solid var(--line);background:#fafbff;border-radius:999px;padding:2px 10px;font-size:13px;color:#43507a}
+.count{font-size:12px;color:var(--muted);text-align:right}
+/* theme row (step 1), templates (step 2) */
+.theme-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;max-width:920px;margin:0 auto 14px;background:#fff;border-radius:16px;padding:12px 16px;box-shadow:0 4px 18px rgba(40,50,80,.08)}
+.theme-row label{font-weight:700;font-size:17px}
+.theme-row select,.theme-row input{border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:17px;font-weight:400;background:#fff}
+.theme-note{color:var(--muted);font-size:14px}
+.tpl-card{font-size:19px;line-height:2.15;background:#fff;border:2px dashed #c9d3e6;border-radius:12px;padding:8px 14px}
+.slot{border:none;border-bottom:3px solid var(--orange);background:#fff1d6;border-radius:6px;padding:0 6px;margin:0 1px;font-size:inherit;line-height:1.5;color:#7a4300;font-weight:700}
+.tpl-name{color:#1d4f86;font-weight:700}
+.slot:hover{filter:brightness(.94)}
+.tpl-tools{display:flex;gap:8px;flex-wrap:wrap}
+.tool-big{border:2px solid;border-radius:999px;padding:8px 20px;font-size:16px;font-weight:700;box-shadow:0 2px 6px rgba(40,50,80,.12)}
+.tool-big.write{border-color:var(--blue);background:#fff;color:var(--blue)}
+.tool-big.write:hover{background:#e9f1fb}
+.tool-big.back{border-color:var(--blue);background:#fff;color:var(--blue)}
+.tool-big.back:hover{background:#e9f1fb}
+.tpl-tip{color:var(--muted);font-size:13px;align-self:center}
+.tool{border:1px solid var(--line);background:#fafbff;border-radius:999px;padding:4px 12px;font-size:14px;font-weight:700;color:#43507a}
+.pop{position:absolute;z-index:50;background:#fff;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.22);padding:12px 14px;width:max-content;max-width:min(440px,92vw)}
+.pop h5{margin:0 0 6px;font-size:13px;color:var(--muted)}
+.pop .opts{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.pop .opts button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 12px;font-size:15px;text-align:left}
+.pop .opts button:hover{background:#f3f6fc}
+.pop .opts button.cur{border-color:var(--orange);background:#fff1d6;font-weight:700}
+.pop .own{display:flex;gap:6px}
+.pop .own input{flex:1;border:1px solid var(--line);border-radius:8px;padding:5px 8px;font-size:15px;min-width:0}
+.cast-list{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;padding:18px}
+.cast-list figure{margin:0;width:84px;text-align:center}
+.cast-list img{width:72px;height:72px;border-radius:50%;object-fit:cover;border:4px solid var(--blue)}
+.cast-list .red img{border-color:var(--red)}
+.cast-list figcaption{font-size:13px;line-height:1.3}
+.cast-list figcaption b{display:block;font-size:14px}
+/* outline rows (step 2): same row layout as the story book */
+.orow .info{display:flex;flex-direction:column;gap:8px;border-radius:12px;padding:10px 12px}
+.orow .info.blue{background:#dcebf8} .orow .info.red{background:#f8e0de}
+.orow textarea{background-color:#fff}
+.role .stage.end{left:auto;top:auto;right:-1cqw;bottom:-2.2cqw}
+.tools button{background:#fff4c2;border:2px solid #f0c24a;color:#7a4300;font-weight:700;border-radius:999px;padding:5px 14px}
+.tools button:hover{background:#ffeba0}
+.av-btn{border:none;background:none;padding:0;flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--blue);font-size:12px;font-weight:700;align-self:flex-start}
+.av-btn:hover img,.av-btn:hover .ph{transform:scale(1.06);box-shadow:0 0 0 4px #ffe2b8}
+.av-btn img,.av-btn .ph{transition:transform .15s}
+.av-cols{display:flex;gap:10px;flex:none;align-self:flex-start}
+.av-stack{display:flex;flex-direction:column;gap:8px;flex:none}
+.av-col{flex:none;display:flex;flex-direction:column;align-items:center;gap:8px;align-self:flex-start}
+.fl-btn{border:1px solid #9bb6dc;background:#eef4fc;color:#24508a;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;white-space:nowrap}
+.fl-btn:hover{background:#dfeafa}
+.fl-btn:disabled{border-color:var(--line);background:#f3f3f3;color:#b5b9c4;cursor:not-allowed}
+.fl-dot{position:absolute;width:4.4cqw;height:4.4cqw;border-radius:50%;border:.3cqw solid #fff;background:#fff3c4;font-size:2.4cqw;line-height:1;display:grid;place-items:center;padding:0;box-shadow:0 .3cqw .8cqw rgba(0,0,0,.2);z-index:2}
+.fl-dot:hover{transform:scale(1.12)}
+.flower-dlg{width:min(1240px,96vw);padding-bottom:12px}
+.fl-wrap{position:relative;width:fit-content;margin:12px auto 0}
+.fl-wrap img{display:block;width:auto;height:auto;max-width:min(1216px,calc(96vw - 24px));max-height:calc(92vh - 90px);border-radius:12px}
+/* the round portrait in the flower picture (centre 250,290, r 234 on a 1700x960 image) */
+.fl-pick{position:absolute;left:0.94%;top:5.83%;width:27.53%;aspect-ratio:1;border-radius:50%;border:none;background:transparent;padding:0;display:flex;align-items:flex-end;justify-content:center}
+.fl-pick span{margin-bottom:8%;background:rgba(34,50,74,.82);color:#fff;font-weight:700;font-size:15px;border-radius:999px;padding:4px 14px}
+.fl-pick:hover,.fl-pick:focus-visible{box-shadow:0 0 0 6px #ffd89a;outline:none}
+.book.outline{max-width:900px}
+.orow .obody{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.orow h4{margin:0}
+.orow .q{margin:0;font-size:15px;color:#33415c}
+.orow .q b{background:#1a2a8a;color:#fff;padding:0 4px;margin-right:6px;font-size:13px}
+.orow .trait{font-size:13px;color:var(--muted);background:#f6f4ee;border-radius:8px;padding:4px 8px}
+.orow textarea{width:100%;border:none;border-bottom:2px dotted #b9c2d6;background:repeating-linear-gradient(transparent 0 29px,#e4e8f0 29px 30px);line-height:30px;resize:vertical;min-height:62px;padding:0 2px;outline:none;font-size:17px}
+.orow textarea.full{min-height:122px;border:1px solid var(--line);border-radius:8px;padding:2px 8px;background:repeating-linear-gradient(transparent 0 29px,#eef0f5 29px 30px)}
+.wdiv{font-weight:700;font-size:14px;border-radius:999px;padding:3px 14px;display:inline-block;margin:14px 0 2px}
+.wdiv:first-child{margin-top:0}
+.wdiv.top{background:var(--top);color:var(--top-t)} .wdiv.bottom{background:var(--bottom);color:var(--bottom-t)} .wdiv.end{background:#fde7c8;color:#a0621a}
+
+/* story */
+.book{max-width:820px;margin:0 auto;background:#fff;border-radius:22px;box-shadow:0 6px 24px rgba(40,50,80,.1);padding:34px 40px}
+.cover{text-align:center;border-bottom:2px dashed var(--line);padding-bottom:24px;margin-bottom:10px}
+.cover h1{font-size:36px;margin:6px 0}
+.title-line{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap}
+.word-count{background:#eef4fc;color:#24508a;border-radius:999px;padding:3px 12px;font-size:15px;font-weight:700}
+.read-btn{border:2px solid #f0c24a;background:#fff4c2;color:#7a4300;border-radius:999px;padding:5px 16px;font-size:15px;font-weight:700}
+.read-btn:hover{background:#ffeba0}
+.chart-wrap{position:relative;max-width:920px;margin:0 auto}
+.random-btn{position:absolute;top:14px;right:14px;z-index:3}
+.random-btn[hidden]{display:none}
+.para.reading,.cover.reading{background:#fff7e6;border-radius:14px;box-shadow:0 0 0 3px #ffd89a}
+.cover .author{color:var(--muted)}
+.cast{display:flex;justify-content:center;flex-wrap:wrap;gap:14px;margin-top:18px}
+.cast figure{margin:0;width:96px}
+.cast img,.cast .ph{width:84px;height:84px;border-radius:50%;object-fit:cover;border:4px solid var(--blue);background:#eef}
+.cast .red img,.cast .red .ph{border-color:var(--red)}
+.cast figcaption{font-size:13px;line-height:1.3}
+.cast figcaption b{display:block;font-size:15px}
+.para{display:flex;gap:16px;padding:18px 0;border-bottom:1px solid #eef0f4}
+.para:last-child{border-bottom:none}
+.para img,.para .ph{width:70px;height:70px;border-radius:50%;object-fit:cover;flex:none;border:3px solid var(--blue);background:#eef}
+.para.red img,.para.red .ph{border-color:var(--red)}
+.para h4{margin:0 0 6px;font-size:17px}
+.para h4 .n{display:inline-block;color:#fff;border-radius:8px;padding:0 8px;margin-right:6px}
+.para p{margin:0;font-size:19px;line-height:1.85;white-space:pre-wrap}
+.para p.missing{color:#b0b6c4;font-size:16px}
+.ph{display:grid;place-items:center;color:#9aa;font-weight:700}
+
+@media (max-width:760px){
+  nav.steps{order:3;flex-basis:100%;flex-wrap:nowrap;min-width:0}
+  nav.steps button{padding:4px 8px;font-size:13px;flex:1 1 0;min-width:0}
+  .tools{margin-left:auto}
+  .band{grid-template-columns:1fr}
+  .detail{width:100%;position:static}
+  .pk-body{flex-direction:column-reverse}
+  .book{padding:22px 18px}
+  .para p{font-size:17px}
+}
+@page{size:A4;margin:14mm 14mm}
+@media print{
+  .read-btn{display:none!important}
+  .para.reading,.cover.reading{background:none;box-shadow:none}
+  header,.next,.hint,h2,dialog,.pop{display:none!important}
+  body{background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  main{padding:0;max-width:none}
+  section.step{display:none!important}
+  section#s3{display:block!important}
+  .book{box-shadow:none;padding:0}
+  #bookView{display:block!important}
+  .para{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">故事創作工廠</div>
+  <select id="theme" class="mode-sel" aria-label="故事主題">
+    <option value="自訂">自訂主題</option>
+    <option value="航海冒險">範本1：航海冒險</option>
+    <option value="偵察辦案">範本2：偵察辦案</option>
+    <option value="夢境解謎">範本3：夢境解謎</option>
+    <option value="武俠奇遇">範本4：武俠奇遇</option>
+    <option value="穿越時空">範本5：穿越時空</option>
+  </select>
+  <select id="modeSel" class="mode-sel" aria-label="故事結構">
+    <option value="three">三幕劇</option>
+    <option value="mountain">故事山</option>
+    <option value="hero">英雄旅程</option>
+  </select>
+  <nav class="steps">
+    <button data-go="1">① 選角色<span class="ok" id="ok1"></span></button>
+    <button data-go="2">② 寫大綱<span class="ok" id="ok2"></span></button>
+    <button data-go="3">③ 看故事</button>
+  </nav>
+  <div class="tools">
+    <button id="printBtn" class="pdf" title="把故事書存成 PDF">存成 PDF</button>
+    <button id="resetBtn">重新開始</button>
+  </div>
+</header>
+
+<main>
+  <!-- step 1 -->
+  <section class="step" id="s1">
+    <div class="chart-wrap">
+      <div class="chart" id="chart1"></div>
+      <button class="read-btn random-btn" id="randomBtn">🎲 隨機選角色</button>
+    </div>
+  </section>
+
+  <!-- step 2 -->
+  <section class="step" id="s2">
+    <div class="title-row">
+      <label>故事名稱<input id="title" placeholder="例如：小丁的種子大冒險" maxlength="30"></label>
+      <label>作者<input id="author" placeholder="你的名字" maxlength="20"></label>
+    </div>
+    <div class="book outline" id="outline"></div>
+  </section>
+
+  <!-- step 3 -->
+  <section class="step" id="s3">
+    <div id="bookView"><div class="book" id="book"></div></div>
+  </section>
+</main>
+
+<dialog id="picker">
+  <div class="pk">
+    <div class="pk-head">
+      <h3 id="pkTitle">選角色</h3>
+      <input id="pkSearch" placeholder="搜尋部件字，例如：火">
+      <button class="btn" id="pkClose">關閉</button>
+    </div>
+    <div class="pk-body">
+      <div class="grid" id="pkGrid"></div>
+      <div class="detail" id="pkDetail"></div>
+    </div>
+  </div>
+</dialog>
+
+
+<div class="pop" id="pop" hidden></div>
+
+<dialog id="flower" class="flower-dlg">
+  <div class="pk-head"><h3 id="flTitle">文字花</h3><button class="btn" id="flClose">關閉</button></div>
+  <div class="fl-wrap"><img id="flImg" alt="">
+    <button class="fl-pick" id="flPick" title="換角色"><span>點我換角色</span></button></div>
+</dialog>
+
+<script src="flower_words.js"></script>
+<script src="templates.js"></script>
+<script src="templates_short.js"></script>
+<script>
+// ---------- data ----------
+const MON = "丁乍交人共其刀分勿包口古各土女宀少尚工心手攴斤方日木水火爭牛犬田白皮目禾立米糸者肉肖艸衣言貝辵門隹青".split("");
+const DESC = ["揹著種子的神兔，是勤奮播種的園丁。","愛捉弄人的怪獸，總是忽然出現。","半獸半魚的怪獸，居住在山與海的交界處。","聰明的人型神狐，有著過人的思考力。","喜歡住在一起的靈獸，總是緊緊相隨。","喜歡模仿的神獸，希望變成別人的替身。","手上拿著利刀的神獸，能輕易切開物體。","神秘的妖獸，可以任意變出許多分身。","守護結界的神獸，禁止他人隨意進入。","偽裝成包袱的怪獸，隨時會伸手抓人。",
+"總是拿著麥克風的神蛙，喜歡開口唱歌。","生存最久的神獸，知道很多古老的故事。","連體三兄弟，各有不同的神力。","土泥龍會用溼黏的泥巴捕捉獵物。","住在山裡的靈狐，喜歡變身成迷人的女子。","頭頂蓬蓋的神獸，守護房屋建築的安全。","少了頭的神獸，但力大無窮。","有華麗羽毛的貴族獸，受到大家尊崇。","擁有厲害工具的神獸，是工匠的守護神。","喜歡紅色愛心裝飾的靈兔，情感非常豐富。",
+"戴著手套的神貓，仔細保護萬能的雙手。","木魚幻化的神獸，喜歡用木棒敲擊。","手拿大斧的神獸，是村民的守護者。","最有智慧的神獸，總有解決問題的方法。","一身金黃的神鳥，是太陽的孩子。","守護樹木的靈獸，身上總是佈滿了灌木。","河邊的妖精，身上的泡泡能維持濕潤。","散發熊熊火焰的神獅，為大地帶來光亮。","有雙大手的怪獸，常和人爭奪物品。","力大無窮的青牛，固執又有個性。",
+"由小黑狗幻化成的神獸，是正義的守護者。","戴著斗笠的神獸，時常出沒在田地間。","半人半羊的靈獸，一身雪白。","穿著華麗皮衣的怪獸，虎紋是牠們的最愛。","頭上有隻大眼睛的神獸，能看穿別人心思。","掌管穀物的神獸，尾巴長出了稻穗。","只有一隻腳的神鶴，總是筆直的站立著。","假裝成儲米桶的怪獸，總愛偷米。","善於編織的蜘蛛獸，手上總是舞弄著細絲。","神秘的靈獸，常幻化成許多不同的身分。",
+"喜歡吃火腿的小怪，全身都是肉。","戴著皇冠的小怪，像是肉部獸的雙胞胎兄弟。","野草幻化的狸貓，頭頂還保留著嫩芽。","躲在蓑衣裡的怪獸，會用觸手捕捉獵物。","住在卷軸裡的神貓，喜歡模仿人說話。","睜著大眼的神獸，掌管海裡的貝殼財寶。","小龍變成的神獸，喜歡走走停停四處逛。","四處張望的凶獸，認真的鎮守在門口。","尾巴短小的神鳥，住在山上躲避天敵。","青面獸如雲朵般，總是四處輕盈飄移。"];
+const monsters = MON.map((ch, i) => ({ id: "m" + String(i + 1).padStart(2, "0"), ch, name: ch + "部獸", desc: DESC[i] }));
+const byId = Object.fromEntries(monsters.map(m => [m.id, m]));
+const face = id => `img/face/${id}.jpg`, card = id => `img/card/${id}.jpg`, flower = id => `img/flower/${id}.jpg`;
+
+// roles and their stage (介面3): one role, one stage; G = ending, told by the hero
+const ROLES = {
+  A: { role: "主角", color: "blue", n: 1, stage: "缺陷", sub: "主角缺陷", q: "主角住在哪裡？他有什麼特色？他有什麼說不出口的秘密或缺點？", box: [157, 209, 375, 288],
+       chips: ["從前從前，在", "很", "可是他總是"] },
+  B: { role: "使者", color: "blue", n: 2, stage: "召喚", sub: "使者召喚", q: "使者帶來什麼壞消息？要解決這件事，主角必須到哪裡、找到什麼？", box: [426, 54, 644, 133],
+       chips: ["有一天，", "帶來一個消息：", "於是主角決定"] },
+  C: { role: "智者", color: "blue", n: 3, stage: "引導", sub: "智者引導", q: "智者從哪裡出現？他告訴主角什麼道理？送給主角什麼禮物？", box: [712, 208, 929, 287],
+       chips: ["智者告訴他：「", "他終於發現自己", "臨走前，智者送他"] },
+  D: { role: "守衛", color: "red", n: 4, stage: "阻礙", sub: "守衛阻礙", q: "主角出發後到了哪裡？守衛怎麼擋住去路、說了什麼？主角用什麼辦法過關？", box: [721, 521, 939, 600],
+       chips: ["走到半路，", "擋住了去路，因為", "主角想了想，"] },
+  E: { role: "夥伴", color: "blue", n: 5, stage: "幫忙", sub: "夥伴幫忙", q: "主角遇見了誰？夥伴用什麼本領幫助他？大家一起找到、做出或學會了什麼？", box: [436, 708, 653, 788],
+       chips: ["就在這時候，", "原來", "他們一起"] },
+  F: { role: "魔王", color: "red", n: 6, stage: "試煉", sub: "魔王試煉", q: "魔王用什麼方法考驗他？主角怎麼破解？魔王的真相是什麼？", box: [164, 521, 381, 600],
+       chips: ["突然，天空一暗，", "魔王想要", "最後，主角用"] },
+};
+const ENDING = { role: "主角", color: "blue", n: 7, stage: "回歸", sub: "勝利回歸", q: "主角帶著什麼回到家？問題怎麼解決了？他學到了什麼、說了什麼？",
+  chips: ["回到家以後，", "從此以後，", "他學會了"] };
+const ORDER = ["A", "B", "C", "D", "E", "F", "G"];
+// sentence patterns (句型模組): 〔〕 are blanks; role blanks are filled with the chosen characters
+const PATTERNS = {
+  A: ["在〔地方〕，住著一隻〔本領或特點〕的〔主角〕。大家都〔大家的樣子〕，〔主角〕卻有一個說不出口的秘密：他〔缺點或害怕的事〕。",
+      "〔主角〕住在〔地方〕，他〔本領〕，可是他〔缺點〕。"],
+  B: ["有一天，〔使者〕慌慌張張跑來說：「不好了！〔發生的壞事〕！」要解決這件事，〔主角〕必須到〔危險的地方〕找到〔要找的材料〕。",
+      "這一天，〔奇怪的事〕，原來〔寶物〕被偷走了！〔使者〕請〔主角〕幫忙，可是他〔主角的反應〕。"],
+  C: ["這時，〔智者〕從〔出現的地方〕出現，告訴〔主角〕：「〔一句道理〕。」還送給他〔禮物〕。",
+      "〔主角〕〔遇到的困境〕，〔智者〕來了，說：「〔一句道理〕。」〔主角〕終於決定〔行動〕。"],
+  D: ["〔主角〕來到〔地點〕，〔守衛〕突然出現，〔阻擋的方式〕，大喊：「〔守衛說的話〕！」〔主角〕〔想出的辦法〕，才通過了這一關。",
+      "〔主角〕走到〔地點〕，〔守衛〕〔出的考驗〕。〔主角〕差一點〔失敗〕，幸好〔脫險的方法〕。"],
+  E: ["就在這時候，〔主角〕遇見了〔夥伴〕。〔夥伴〕用〔夥伴的本領〕幫助他，大家一起〔找到／做出／學會〕了〔成果〕。",
+      "〔主角〕終於明白〔學到的事〕。他和〔夥伴〕一起合作，〔夥伴〕說：「〔夥伴說的話〕。」"],
+  F: ["到了〔最後的地點〕，〔魔王〕用〔困住或攻擊的方法〕擋住大家。〔主角〕拿出〔關鍵寶物或招式〕，〔打敗或破解的方式〕。原來〔魔王〕〔真相或理由〕。",
+      "靠著〔線索〕，〔主角〕發現壞人就是〔魔王〕！原來〔魔王〕〔目的〕。大家〔打敗的方法〕，救回了〔寶物〕。"],
+  G: ["〔主角〕帶著〔材料〕回到〔地方〕，〔問題解決後的樣子〕。他說：「〔心得〕。」",
+      "回到〔地方〕以後，大家〔怎麼迎接他〕。〔主角〕〔改變了什麼〕，他說：「〔心得〕。」"],
+};
+const PATTERN_STAGES = { T1: "A", T2: "E", T3: "FG", M1: "A", M2: "D", M3: "E", M4: "F", M5: "G" };
+// parts said without the 使者 / 智者 (三幕劇, 故事山) or the 守衛 (三幕劇)
+const PATTERN_EXTRA = {
+  T1: ["", "有一天，〔發生的壞事〕！要解決這件事，〔主角〕必須到〔危險的地方〕找到〔要找的材料〕。"],
+  M1: ["", "有一天，〔發生的壞事〕！要解決這件事，〔主角〕必須到〔危險的地方〕找到〔要找的材料〕。"],
+  T2: ["〔主角〕來到〔地點〕，遇到了〔困難〕，差一點就〔失敗的樣子〕。", ""],
+};
+const PATTERN_ROLES = { 主角: "A", 使者: "B", 智者: "C", 守衛: "D", 夥伴: "E", 魔王: "F" };
+function patternText(k, which) {              // which: 0 main, 1 variant
+  const keys = PATTERN_STAGES[k] || k;
+  const [before, after] = which === 0 && PATTERN_EXTRA[k] ? PATTERN_EXTRA[k] : ["", ""];
+  return (before + [...keys].map(x => PATTERNS[x][which]).join("") + after)
+    .replace(/〔(主角|使者|智者|守衛|夥伴|魔王)〕/g, (m, role) => S.roles[PATTERN_ROLES[role]] ? nameOf(PATTERN_ROLES[role]) : m);
+}
+const tagColor = k => "ABCG".includes(k) ? "--s1" : "--s4";
+// 三幕劇 and 故事山 use three roles: 主角 (A), 夥伴 (E) and 魔王 (F), shown as A / B / C like on the charts
+const MODES = {
+  three: {
+    img: "img/chart/three_act.png", roles: ["A", "E", "F"],
+    boxes: [["A", 253, 322, 563, 434], ["E", 525, 105, 835, 217], ["F", 1127, 87, 1437, 199]],   // above the curve (v3)
+    stages: [
+      { key: "T1", roles: ["A"], n: 1, stage: "起因", sub: "主角登場", q: "主角住在哪裡？他有什麼特色？他有什麼說不出口的秘密或缺點？有一天發生了什麼壞事？主角必須到哪裡、找到什麼？", tag: "rgb(66,138,206)", chips: ["從前從前，在", "有一天，", "於是主角決定"] },
+      { key: "T2", roles: ["E"], n: 2, stage: "發展", sub: "夥伴幫忙", q: "主角來到哪裡？遇到了什麼困難？主角遇見了誰？夥伴用什麼本領幫助他？大家一起找到、做出或學會了什麼？", tag: "rgb(153,86,165)", chips: ["走到半路，", "就在這時候，", "他們一起"] },
+      { key: "T3", roles: ["F"], n: 3, stage: "結局", sub: "打敗魔王", q: "魔王用什麼方法考驗他？主角怎麼破解？魔王的真相是什麼？主角帶著什麼回到家？問題怎麼解決了？他學到了什麼、說了什麼？", tag: "rgb(186,66,64)", chips: ["突然，", "最後，", "從此以後，"] },
+    ],
+  },
+  mountain: {
+    img: "img/chart/mountain.png", roles: ["A", "D", "E", "F"], vertical: true,   // upright cards: picture on top, words below
+    boxes: [["A", 236, 346, 406, 586], ["D", 498, 264, 668, 504], ["E", 760, 164, 930, 404],
+            ["F", 1022, 44, 1192, 284], ["A", 1284, 224, 1454, 464]],                              // above the peaks (v3)
+    stages: [
+      { key: "M1", roles: ["A"], n: 1, stage: "起因", sub: "主角登場", q: "主角住在哪裡？他有什麼特色？他有什麼說不出口的秘密或缺點？有一天發生了什麼壞事？主角必須到哪裡、找到什麼？", tag: "rgb(66,138,206)", chips: ["從前從前，在", "有一天，", "可是"] },
+      { key: "M2", roles: ["D"], n: 2, stage: "阻礙", sub: "守衛阻擋", q: "主角來到哪裡？守衛怎麼擋住去路、說了什麼？主角用什麼辦法過關？", tag: "rgb(103,113,202)", chips: ["走到半路，", "擋住了去路，因為", "主角想了想，"] },
+      { key: "M3", roles: ["E"], n: 3, stage: "轉折", sub: "夥伴出現", q: "主角遇見了誰？夥伴用什麼本領幫助他？大家一起找到、做出或學會了什麼？", tag: "rgb(153,86,165)", chips: ["就在這時候，", "沒想到", "他們一起"] },
+      { key: "M4", roles: ["F"], n: 4, stage: "解決", sub: "打敗魔王", q: "魔王用什麼方法考驗他？主角怎麼破解？魔王的真相是什麼？", tag: "rgb(195,83,97)", chips: ["突然，", "魔王想要", "最後，主角用"] },
+      { key: "M5", roles: ["A"], n: 5, stage: "結局", sub: "回到家", q: "主角帶著什麼回到家？問題怎麼解決了？他學到了什麼、說了什麼？", tag: "rgb(186,66,64)", chips: ["回到家以後，", "從此以後，", "他學會了"] },
+    ],
+  },
+};
+const mode = () => MODES[S.mode] ? S.mode : "hero";
+const modeRoles = () => MODES[mode()] ? MODES[mode()].roles : Object.keys(ROLES);
+const letter = k => MODES[mode()] ? "ABCD"[MODES[mode()].roles.indexOf(k)] || k : k;   // the letter the chart shows
+function stageList() {
+  if (MODES[mode()]) return MODES[mode()].stages.map(st => ({ ...st, color: ROLES[st.roles[0]].color,
+    panel: st.tag.replace("rgb(", "rgba(").replace(")", ",.16)") }));
+  return ORDER.map(k => { const r = k === "G" ? ENDING : ROLES[k];
+    return { ...r, key: k, roles: [k === "G" ? "A" : k], tag: `var(${tagColor(k)})`, panelClass: "ABCG".includes(k) ? "blue" : "red" }; });
+}
+const stageKeys = () => stageList().map(st => st.key);   // stage tags on every page: one blue for 平凡世界 (1 2 3 7), one colour for 冒險世界 (4 5 6)
+
+// ---------- state (auto-saved in this browser) ----------
+const KEY = "monsterStory.v1";
+// a new story (and 重新開始) starts with 自訂主題 and 三幕劇: no characters yet, every row filled with its main sentence pattern
+const castOf = th => { const T = TEMPLATES[th]; return Object.fromEntries(Object.entries(T.cast).map(([k, id]) => [k, { m: id, name: (T.castNames || {})[k] || "" }])); };
+const blank = () => ({ mode: "three", theme: "自訂", title: "", author: "", roles: {}, text: {}, tpl: { p: {}, v: {}, free: {} } });
+let S = blank();
+try { S = Object.assign(blank(), JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
+if (!S.theme) S.theme = "自訂";
+S.tpl = Object.assign({ p: {}, v: {}, free: {} }, S.tpl || {});
+if (S.theme === "自訂" && !S.tappableCustom) {
+  for (const [k, t] of Object.entries(S.text)) {
+    if (t.auto || !(t.o || "").trim()) delete S.text[k]; else S.tpl.free[k] = true;
+  }
+}
+S.tappableCustom = true;
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} updateOk(); };
+const who = k => S.roles[k === "G" ? "A" : k];                         // {m, name}
+const nameOf = k => { const r = who(k); return r ? (r.name || byId[r.m].name) : ""; };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+// ---------- navigation ----------
+let curStep = 1;
+function go(n) {
+  curStep = +n;
+  document.querySelectorAll("section.step").forEach(s => s.classList.toggle("on", s.id === "s" + n));
+  document.querySelectorAll("nav.steps button").forEach(b => b.classList.toggle("on", b.dataset.go == n));
+  if (n == 1) { drawTheme(); drawChart("chart1", true); }
+  if (n == 2) drawCards();
+  if (n == 3) drawStory();
+  if (n != 3) stopRead();
+  window.scrollTo({ top: 0 });
+}
+document.addEventListener("click", e => { const b = e.target.closest("[data-go]"); if (b) go(b.dataset.go); });
+// 三幕劇 / 故事山 / 英雄旅程: same characters and theme, a different structure for the chart and the outline
+function drawModes() { document.getElementById("modeSel").value = mode(); }
+document.getElementById("modeSel").addEventListener("change", e => { S.mode = e.target.value; save(); go(curStep); });
+function updateOk() {
+  const all = modeRoles().every(k => S.roles[k]);
+  document.getElementById("ok1").textContent = all ? "✓" : "";
+  const done = stageKeys().every(k => (S.text[k]?.o || "").trim());
+  document.getElementById("ok2").textContent = done ? "✓" : "";
+}
+
+// ---------- the structure chart (簡化英雄旅程3 layout) ----------
+// the circle, arrows and world labels are drawn 20% smaller (HS) around the centre; the A–F boxes keep their size and
+// move in with the circle, so the whole chart is shorter and all six roles fit on the screen
+const HS = 0.8, HSHIFT = 60;
+const W = 1125, H = 700, CX = 543, CY0 = 423, R0 = 353, SPLIT0 = 357;
+const hx = x => CX + (x - CX) * HS, hy = y => CY0 + (y - CY0) * HS - HSHIFT;
+const CY = hy(CY0), R = R0 * HS, SPLIT = hy(SPLIT0);
+function hbox([x0, y0, x1, y1]) {             // scaled position, same size
+  const cx = hx((x0 + x1) / 2), cy = hy((y0 + y1) / 2), w = x1 - x0, h = y1 - y0;
+  return [cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2];
+}
+const pct = (x0, y0, x1, y1) => `left:${x0 / W * 100}%;top:${y0 / H * 100}%;width:${(x1 - x0) / W * 100}%;height:${(y1 - y0) / H * 100}%`;
+function arrows(line, curve) {               // arrows between the (moved) boxes
+  const [A, B, C, D, E, F] = "ABCDEF".split("").map(k => hbox(ROLES[k].box));
+  const P = (x, y) => `${x.toFixed(1)},${y.toFixed(1)}`, yAC = hy(247), xCD = hx(795), xFA = hx(285);
+  return line(P(A[2] + 10, yAC), P(C[0] - 10, yAC))                       // A -> C (1, 2)
+    + line(P(xCD, C[3] + 12), P(xCD, D[1] - 12))                         // C -> D (3)
+    + line(P(xFA, F[1] - 12), P(xFA, A[3] + 12))                         // F -> A (6)
+    + curve(P(hx(549), B[3] + 6), P(hx(545), hy(222)), P(hx(468), yAC - 14))          // B -> the A–C arrow
+    + curve(P(hx(537), E[1] - 6), P(hx(545), hy(440)), P(hx(763), hy(433)))           // E -> the C–D arrow
+    + curve(P(hx(495), E[1] - 6), P(hx(475), hy(560)), P(F[2] + 12, hy(548)));        // E -> F
+}
+function chartSVG(id) {
+  const dy = Math.sqrt(R * R - (SPLIT - CY) ** 2);
+  const curve = (p, c, q) => `<path d="M${p} Q${c} ${q}" fill="none" stroke="var(--arrow)" stroke-width="3" marker-end="url(#ah-${id})"/>`;
+  const line = (p, q) => `<path d="M${p} L${q}" stroke="var(--arrow)" stroke-width="3" marker-end="url(#ah-${id})"/>`;
+  return `<svg class="bg" viewBox="0 0 ${W} ${H}" aria-hidden="true">
+    <defs><marker id="ah-${id}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0 L10,5 L0,10z" fill="var(--arrow)"/></marker>
+      <clipPath id="topc-${id}"><rect x="0" y="0" width="${W}" height="${SPLIT}"/></clipPath></defs>
+    <circle cx="${CX}" cy="${CY}" r="${R}" fill="var(--bottom)"/>
+    <circle cx="${CX}" cy="${CY}" r="${R}" fill="var(--top)" clip-path="url(#topc-${id})"/>
+    <line x1="${CX - dy}" y1="${SPLIT}" x2="${CX + dy}" y2="${SPLIT}" stroke="#fff" stroke-width="6"/>
+    ${arrows(line, curve)}
+  </svg>`;
+}
+function drawShape(el, M) {
+  el.className = "chart shape";
+  const at = (x0, y0, x1, y1) => `left:${x0 / 16}%;top:${y0 / 9}%;width:${(x1 - x0) / 16}%;height:${(y1 - y0) / 9}%`;
+  let h = `<img class="shape-img" src="${M.img}" alt="">`;
+  M.boxes.forEach(([k, x0, y0, x1, y1], i) => {
+    const w = S.roles[k], r = ROLES[k], st = M.stages[i];
+    const faceH = w ? `<span class="face" style="background-image:url(${face(w.m)})"></span>` : `<span class="face empty">＋</span>`;
+    if (M.vertical) {
+      const cx = (x0 + x1) / 2;
+      h += `<button class="role vcard ${r.color}" style="${at(x0, y0, x1, y1)}" data-pick="${k}" aria-label="選擇${r.role}">
+        <span class="stage" style="color:${st.tag}">${st.n} ${st.stage}</span>
+        ${faceH}<span class="rname"><small>${letter(k)}</small>${r.role}</span>
+        <span class="mname">${w ? esc(nameOf(k)) : "點我選角色"}</span></button>`;
+      if (w) h += `<button class="fl-dot" data-flower="${w.m}" data-role="${k}" title="看${byId[w.m].ch}部獸的文字花" style="left:${(x1 - 44) / 16}%;top:${(y1 - 44) / 9}%">🌼</button>`;   // bottom-right corner of the card
+      return;
+    }
+    h += `<button class="role ${r.color}" style="${at(x0, y0, x1, y1)}" data-pick="${k}" aria-label="選擇${r.role}">
+      <span class="stage" style="color:${st.tag}">${st.n} ${st.stage}</span>
+      ${faceH}<span class="txt"><span class="rname"><small>${letter(k)}</small>${r.role}</span>
+      <span class="mname">${w ? esc(nameOf(k)) : "點我選角色"}</span></span></button>`;
+    if (w) h += `<button class="fl-dot" data-flower="${w.m}" data-role="${k}" title="看${byId[w.m].ch}部獸的文字花" style="left:${(x1 - 20) / 16}%;top:${(y0 - 23) / 9}%">🌼</button>`;
+  });
+  el.innerHTML = h;
+  el.querySelectorAll("[data-pick]").forEach(b => b.onclick = () => openPicker(b.dataset.pick));
+}
+function drawChart(id, interactive) {
+  const el = document.getElementById(id);
+  if (MODES[mode()]) { drawShape(el, MODES[mode()]); return; }
+  el.className = "chart";
+  let h = chartSVG(id) + `
+    <div class="world" style="${pct(...hbox([445, 301, 645, 348]))};background:var(--top-deep);color:var(--top-t)">〈平凡世界〉</div>
+    <div class="world" style="${pct(...hbox([446, 366, 646, 413]))};background:var(--bottom-deep);color:var(--bottom-t)">〈冒險世界〉</div>`;
+  for (const [k, r] of Object.entries(ROLES)) {
+    const w = S.roles[k], tag = interactive ? "button" : "div", bx = hbox(r.box);
+    const faceH = w ? `<span class="face" style="background-image:url(${face(w.m)})"></span>` : `<span class="face empty">＋</span>`;
+    h += `<${tag} class="role ${r.color}" style="${pct(...bx)}" ${interactive ? `data-pick="${k}" aria-label="選擇${r.role}"` : ""}>
+      <span class="stage" style="color:var(${tagColor(k)})">${r.n} ${r.stage}</span>
+      ${k === "A" ? `<span class="stage end" style="color:var(${tagColor("G")})">${ENDING.n} ${ENDING.stage}</span>` : ""}
+      ${faceH}<span class="txt"><span class="rname"><small>${k}</small>${r.role}</span>
+      <span class="mname">${w ? esc(nameOf(k)) : (interactive ? "點我選角色" : "")}</span></span></${tag}>`;
+    if (interactive && w) h += `<button class="fl-dot" data-flower="${w.m}" data-role="${k}" title="看${byId[w.m].ch}部獸的文字花" style="left:${(bx[2] - 14) / W * 100}%;top:${(bx[1] - 16) / H * 100}%">🌼</button>`;
+  }
+  el.innerHTML = h;
+  if (interactive) el.querySelectorAll("[data-pick]").forEach(b => b.onclick = () => openPicker(b.dataset.pick));
+}
+
+// ---------- picker ----------
+const dlg = document.getElementById("picker");
+let pkRole = null, pkSel = null;
+let pkFromFlower = false;
+function openPicker(k, fromFlower = false) {
+  pkRole = k; pkSel = S.roles[k]?.m || null; pkFromFlower = fromFlower;
+  document.getElementById("pkTitle").textContent = `幫 ${letter(k)} ${ROLES[k].role} 選一隻部件獸`;
+  document.getElementById("pkSearch").value = "";
+  drawGrid(); drawDetail(); dlg.showModal();
+}
+function usedBy(id) { return Object.keys(S.roles).find(k => S.roles[k].m === id && k !== pkRole); }
+function drawGrid() {
+  const q = document.getElementById("pkSearch").value.trim();
+  document.getElementById("pkGrid").innerHTML = monsters.filter(m => !q || q.includes(m.ch) || m.name.includes(q) || m.desc.includes(q)).map(m => {
+    const u = usedBy(m.id);
+    return `<button class="mon ${m.id === pkSel ? "sel" : ""}" data-id="${m.id}"><img src="${face(m.id)}" alt="" loading="lazy"><b>${m.name}</b>${u ? `<span class="used">${letter(u)} ${ROLES[u].role}</span>` : ""}</button>`;
+  }).join("") || `<p class="hint">找不到這個部件字。</p>`;
+}
+function refresh() {
+  if (document.getElementById("s2").classList.contains("on")) drawCards(); else drawChart("chart1", true);
+}
+function drawDetail() {
+  const d = document.getElementById("pkDetail");
+  if (!pkSel) { d.innerHTML = `<div class="empty-msg">點左邊的部件獸，<br>看看牠的卡片。</div>`; return; }
+  const m = byId[pkSel], cur = S.roles[pkRole], u = usedBy(pkSel);
+  d.innerHTML = `<img src="${card(m.id)}" alt="${m.name}卡片">
+    <label for="pkName">幫牠取個名字（可以不填）</label>
+    <input id="pkName" maxlength="10" placeholder="${m.name}" value="${cur && cur.m === m.id ? esc(cur.name || "") : ""}">
+    ${u ? `<p class="hint" style="margin:8px 0 0">牠也是 ${letter(u)} ${ROLES[u].role}，可以幫牠取不同的名字來區分。</p>` : ""}
+    <button class="btn primary" id="pkOk">選牠當 ${letter(pkRole)} ${ROLES[pkRole].role}</button>`;
+  document.getElementById("pkOk").onclick = () => {
+    S.roles[pkRole] = { m: pkSel, name: document.getElementById("pkName").value.trim() };
+    save(); dlg.close(); refresh();
+    if (pkFromFlower) showFlower(S.roles[pkRole].m, pkRole);
+  };
+}
+document.getElementById("pkGrid").onclick = e => { const b = e.target.closest(".mon"); if (b) { pkSel = b.dataset.id; drawGrid(); drawDetail(); } };
+document.getElementById("pkSearch").oninput = drawGrid;
+document.getElementById("pkClose").onclick = () => dlg.close();
+const flDlg = document.getElementById("flower");
+let flRole = null;                          // the A–F role whose flower is open
+function showFlower(id, k) {
+  const m = byId[id];
+  flRole = k;
+  document.getElementById("flTitle").textContent = `${letter(k)} ${ROLES[k].role}・${nameOf(k)}`;
+  document.getElementById("flImg").src = flower(m.id);
+  document.getElementById("flImg").alt = `${m.ch}部獸的文字花`;
+  document.getElementById("flPick").title = `幫 ${k} ${ROLES[k].role} 換角色`;
+  if (!flDlg.open) flDlg.showModal();
+}
+document.addEventListener("click", e => { const b = e.target.closest("[data-flower]"); if (b && !b.disabled) showFlower(b.dataset.flower, b.dataset.role); });
+document.getElementById("flPick").onclick = () => openPicker(flRole, true);
+document.getElementById("flClose").onclick = () => flDlg.close();
+flDlg.onclick = e => { if (e.target === flDlg) flDlg.close(); };
+document.getElementById("randomBtn").onclick = () => {
+  const taken = new Set(Object.values(S.roles).map(r => r.m));
+  const free = monsters.filter(m => !taken.has(m.id)).sort(() => Math.random() - .5);
+  for (const k of modeRoles()) if (!S.roles[k]) S.roles[k] = { m: free.pop().id, name: "" };
+  save(); refresh();
+};
+
+// ---------- story templates (templates.js) ----------
+// 三幕劇 (T1–T3) and 故事山 (M1–M5) sentences live in templates_short.js; they join each template's stages
+for (const [th, st] of Object.entries(SHORT_STAGES)) Object.assign(TEMPLATES[th].stages, st);
+const TPL = () => TEMPLATES[S.theme] || (S.theme === "自訂" ? CUSTOM_TEMPLATE : null);   // 自訂主題 = the tappable main patterns
+const roleName = R => nameOf(R) || `〔${ROLES[R].role}〕`;   // no character chosen yet: a blank
+const fillRoles = txt => txt.replace(/\{([A-F])\}/g, (_, R) => roleName(R));
+const slotVal = key => { const sl = TPL().slots[key]; return S.tpl.v[key] ?? (sl.unset ? `〔${sl.label}〕` : sl.options[0]); };
+function tplText(k, html) {
+  const T = TPL(), pat = T.stages[k][0];   // callers check hasTpl(k) first
+  return pat.replace(/\{([A-F])\}|\[(\w+)\]/g, (_, R, key) => {
+    if (R) return html ? `<b class="tpl-name">${esc(roleName(R))}</b>` : roleName(R);
+    const v = fillRoles(slotVal(key));
+    const open = T.slots[key].unset && S.tpl.v[key] == null;            // still a blank: show it as one
+    return html ? `<button class="slot${open ? " open" : ""}" data-slot="${key}" title="${open ? "選" : "換"}一個${T.slots[key].label}">${esc(v)}</button>` : v;
+  });
+}
+const tplHtml = k => tplText(k, true);
+const hasTpl = k => !!(TPL() && TPL().stages[k]);
+function syncTpl() {                       // the story text of every template row follows the template
+  if (!TPL()) return;
+  for (const k of stageKeys()) if (hasTpl(k) && !S.tpl.free[k]) (S.text[k] ||= {}).o = tplText(k, false);
+  save();
+}
+// word menu under a tapped slot
+const pop = document.getElementById("pop");
+let popKey = null;
+function openPop(btn) {
+  const T = TPL(), key = btn.dataset.slot, sl = T.slots[key], cur = fillRoles(slotVal(key));
+  popKey = key;
+  const opt = v => `<button data-opt="${esc(v)}" class="${fillRoles(v) === cur ? "cur" : ""}">${esc(fillRoles(v))}</button>`;
+  let h = `<h5>換一個${sl.label}</h5><div class="opts">${sl.options.map(opt).join("")}</div>`;
+  const w = sl.flower && S.roles[sl.flower];
+  if (w) {
+    const ch = byId[w.m].ch, nouns = FLOWER_NOUNS[ch] || [], others = (FLOWER_WORDS[ch] || []).filter(x => !nouns.includes(x));
+    if (nouns.length) h += `<h5>🌼 ${byId[w.m].name}文字花：名詞</h5><div class="opts">${nouns.map(opt).join("")}</div>`;
+    if (others.length) h += `<h5>🌼 ${byId[w.m].name}文字花：其他詞（形容詞、動詞…）</h5><div class="opts">${others.map(opt).join("")}</div>`;
+  }
+  h += `<div class="own"><input id="popOwn" maxlength="24" placeholder="或自己寫一個"><button class="tool" id="popOk">好</button></div>`;
+  pop.innerHTML = h; pop.hidden = false;
+  const r = btn.getBoundingClientRect();
+  pop.style.left = Math.max(8, Math.min(r.left + scrollX, scrollX + innerWidth - pop.offsetWidth - 8)) + "px";
+  pop.style.top = (r.bottom + scrollY + 6) + "px";
+}
+function setSlot(v) {
+  v = (v || "").trim(); if (!v) return;
+  S.tpl.v[popKey] = v; pop.hidden = true; syncTpl(); drawCards();
+}
+pop.addEventListener("click", e => {
+  const b = e.target.closest("[data-opt]"); if (b) setSlot(b.dataset.opt);
+  if (e.target.id === "popOk") setSlot(document.getElementById("popOwn").value);
+});
+pop.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "popOwn") setSlot(e.target.value); });
+document.addEventListener("click", e => { if (!pop.hidden && !e.target.closest("#pop,[data-slot]")) pop.hidden = true; });
+
+// ---------- story theme (step 1) ----------
+function drawTheme() {
+  document.getElementById("theme").value = S.theme;
+  const T = TPL();
+  document.getElementById("randomBtn").hidden = !!TEMPLATES[S.theme];   // only 自訂主題 picks characters at random
+}
+// choosing a template applies its characters after one confirm (like 自訂主題); 取消 keeps the previous theme
+document.getElementById("theme").addEventListener("input", e => {
+  const v = e.target.value, T = TEMPLATES[v];
+  if (T) {
+    // the student's own sentences would be replaced too: say so in the same question
+    const ownWords = stageKeys().some(k => (S.text[k]?.o || "").trim() && (!hasTpl(k) || S.tpl.free[k]));
+    const msg = `會套用〈${T.source}〉故事的角色` + (ownWords ? "，你寫的大綱也會換成範本的句子" : "") + "，確定嗎？";
+    if (!confirm(msg)) { e.target.value = S.theme; return; }
+    S.tpl = { p: {}, v: {}, free: {} };
+    S.roles = castOf(v);
+  }
+  // 自訂主題 starts with no characters: ask first, then clear them
+  // 自訂主題: no characters, and every outline row starts again from the general main sentence patterns (通用句型)
+  if (v === "自訂") {
+    const msg = "選擇「自訂主題」會套用通用句型，大綱會重新填入主句型" + (Object.keys(S.roles).length ? "，並清空目前選好的角色" : "") + "，確定嗎？";
+    if (!confirm(msg)) { e.target.value = S.theme; return; }
+    S.roles = {};
+    S.text = {};                                  // drawCards fills each row with its main pattern
+    S.tpl = { p: {}, v: {}, free: {} };
+  }
+  S.theme = v;
+  save(); drawTheme(); go(curStep);
+});
+
+// ---------- outline cards (介面3) ----------
+function drawCards() {
+  document.getElementById("title").value = S.title;
+  document.getElementById("author").value = S.author;
+  syncTpl();
+  const T = TPL();
+  // one row per role, in story order, like the story book (step 3)
+  const WORLD = MODES[mode()] ? {} : { A: ["top", "〈平凡世界〉"], D: ["bottom", "〈冒險世界〉"], G: ["top", "〈平凡世界〉"] };
+  document.getElementById("outline").innerHTML = stageList().map(r => {
+    const k = r.key, R = r.roles[0], w = S.roles[R], t = S.text[k] || {};
+    const m = w && byId[w.m];
+    const q0 = (TPL() && TPL().q && TPL().q[k]) || r.q;   // a template's own questions, else the general ones
+    const q = MODES[mode()] ? q0 : q0.replace(/主角/g, k === "A" || k === "G" ? "主角" : (nameOf("A") || "主角"));
+    const names = r.roles.map(x => `${ROLES[x].role}・${S.roles[x] ? esc(nameOf(x)) : "還沒選角色"}`).join("　＋　");
+    return (WORLD[k] ? `<div class="wdiv ${WORLD[k][0]}">${WORLD[k][1]}</div>` : "") +
+      `<div class="para orow ${r.color}" id="c${k}"><div class="av-cols">${r.roles.map(x => { const mx = S.roles[x] && byId[S.roles[x].m];
+        return `<div class="av-col"><button class="av-btn" data-pick="${x}" title="換角色">${avatar(x)}<span>換角色</span></button>
+        <button class="fl-btn" ${mx ? `data-flower="${mx.id}" data-role="${x}" title="看${mx.ch}部獸的文字花"` : `disabled title="先選角色，才能看文字花"`}>🌼 文字花</button></div>`; }).join("")}</div><div class="obody">
+        <div class="info ${r.panelClass || ""}" ${r.panel ? `style="background:${r.panel}"` : ""}>
+        <h4><span class="n" style="background:${r.tag}">${r.n} ${r.stage}</span>${names}</h4>
+        <p class="q"><b>${r.sub}</b>${q}</p></div>
+        ${hasTpl(k) && !S.tpl.free[k] ? `<div class="tpl-card">${tplHtml(k)}</div>
+        <div class="tpl-tools"><button class="tool-big write" data-free="${k}">✏️ 改成自己寫</button></div>` : `
+        <textarea data-k="${k}" data-f="o" rows="2" placeholder="用一兩句話寫大綱">${esc(t.o || "")}</textarea>
+${hasTpl(k) ? `<div class="tpl-tools"><button class="tool-big back" data-unfree="${k}">↩ 回到點選</button></div>` : ""}`}
+        <div class="count" id="cnt${k}"></div></div></div>`;
+  }).join("");
+  stageKeys().forEach(count);
+  document.querySelectorAll("#outline textarea").forEach(fit);
+}
+function fit(ta) { ta.style.height = "auto"; ta.style.height = Math.max(62, ta.scrollHeight + 4) + "px"; }   // grow with the text
+function count(k) {
+  const n = (S.text[k]?.o || "").length;
+  const c = document.getElementById("cnt" + k); if (c) c.textContent = n ? `${n} 字` : "";
+}
+const s2 = document.getElementById("s2");
+s2.addEventListener("input", e => {
+  const a = e.target;
+  if (a.id === "title" || a.id === "author") { S[a.id] = a.value; save(); return; }
+  if (!a.dataset.k) return;
+  if (hasTpl(a.dataset.k)) S.tpl.free[a.dataset.k] = true;          // edited by hand: keep the student's own words
+  if (S.text[a.dataset.k]) delete S.text[a.dataset.k].auto;         // the pattern is now the student's text
+  (S.text[a.dataset.k] ||= {})[a.dataset.f] = a.value; save(); count(a.dataset.k); fit(a);
+});
+s2.addEventListener("click", e => {
+  const pick = e.target.closest("[data-pick]");
+  if (pick) { openPicker(pick.dataset.pick); return; }
+  const fr = e.target.closest("[data-free]"), unfr = e.target.closest("[data-unfree]"), slot = e.target.closest("[data-slot]");
+  if (fr) { const k = fr.dataset.free; S.tpl.free[k] = true; save(); drawCards(); document.querySelector(`#c${k} textarea`)?.focus(); return; }
+  if (unfr) { const k = unfr.dataset.unfree;
+    if (!confirm("回到點選模式，你自己改的句子會換回範本句子，確定嗎？")) return;
+    delete S.tpl.free[k]; save(); drawCards(); return; }
+  if (slot) { openPop(slot); return; }
+  const pat = e.target.closest("[data-pattern]");
+  if (pat) {                                   // put the pattern in the box (after what is already there)
+    const k = pat.dataset.k, t = (S.text[k] ||= {});
+    const ta = document.querySelector(`#c${k} textarea[data-f="o"]`);
+    const txt = patternText(k, +pat.dataset.pattern);
+    ta.value = ta.value.trim() ? ta.value.replace(/\s*$/, "") + "\n" + txt : txt;
+    if (hasTpl(k)) S.tpl.free[k] = true;
+    t.o = ta.value; delete t.auto; save(); count(k); fit(ta);
+    ta.focus(); const i = ta.value.indexOf("〔", ta.value.length - txt.length); if (i >= 0) { ta.selectionStart = i; ta.selectionEnd = ta.value.indexOf("〕", i) + 1; }
+    return;
+  }
+  const chip = e.target.closest("[data-chip]");
+  if (chip) {
+    const k = chip.dataset.k, t = (S.text[k] ||= {});
+    const ta = document.querySelector(`#c${k} textarea[data-f="o"]`);
+    const pos = ta.selectionStart ?? ta.value.length;
+    ta.value = ta.value.slice(0, pos) + chip.dataset.chip + ta.value.slice(pos);
+    t[ta.dataset.f] = ta.value; delete t.auto; save(); count(k);
+    ta.focus(); ta.selectionStart = ta.selectionEnd = pos + chip.dataset.chip.length;
+  }
+});
+
+// ---------- story ----------
+function avatar(k, cls) {
+  const w = who(k);
+  return w ? `<img src="${face(w.m)}" alt="${esc(nameOf(k))}">` : `<span class="ph">?</span>`;
+}
+function drawStory() {
+  syncTpl();
+  const cast = modeRoles().map(k => `<figure class="${ROLES[k].color}">${avatar(k)}<figcaption><b>${esc(nameOf(k) || "？")}</b>${ROLES[k].role}</figcaption></figure>`).join("");
+  const paras = stageList().map(r => {
+    const k = r.key, t = S.text[k] || {};
+    const body = (t.o || "").trim();
+    const names = r.roles.map(x => `${ROLES[x].role}・${esc(nameOf(x) || "？")}`).join("　＋　");
+    return `<div class="para ${r.color}" id="rd${k}"><div class="av-stack">${r.roles.map(x => avatar(x)).join("")}</div><div><h4><span class="n" style="background:${r.tag}">${r.n} ${r.stage}</span>${names}</h4>
+      <p class="${body ? "" : "missing"}">${body ? esc(body) : "（這一段還沒寫）"}</p></div></div>`;
+  }).join("");
+  const total = stageKeys().reduce((n, k) => n + (S.text[k]?.o || "").replace(/\s/g, "").length, 0);
+  document.getElementById("book").innerHTML = `<div class="cover"><div class="title-line"><h1>${esc(S.title || "我的部件獸故事")}</h1>
+    <span class="word-count">總字數 ${total} 字</span><button class="read-btn" id="readBtn">${reading ? "⏹ 停止朗讀" : "🔊 朗讀"}</button></div>
+    <div class="author">${S.author ? "作者：" + esc(S.author) : ""}</div><div class="cast">${cast}</div></div>${paras}`;
+}
+// 存成 PDF: the print dialog with the story book only; choose "另存為 PDF" / "Microsoft Print to PDF" there.
+// The document title becomes the default file name.
+let pageTitle = document.title;
+window.addEventListener("beforeprint", () => {
+  drawStory();
+  pageTitle = document.title;
+  document.title = (S.title || "我的部件獸故事").replace(/[\\/:*?"<>|]/g, "");
+});
+window.addEventListener("afterprint", () => { document.title = pageTitle; });
+document.getElementById("printBtn").onclick = () => {
+  drawStory();                              // works from any page: the story book is what gets printed
+  const imgs = [...document.querySelectorAll("#book img")].filter(i => !i.complete);
+  Promise.all(imgs.map(i => new Promise(r => { i.onload = i.onerror = r; }))).then(() => window.print());
+};
+
+// ---------- read aloud ----------
+let reading = false;
+function zhVoice() {
+  const vs = "speechSynthesis" in window ? speechSynthesis.getVoices() : [];
+  return vs.find(v => /zh[-_]TW/i.test(v.lang)) || vs.find(v => /^zh/i.test(v.lang) && !/CN|HK/i.test(v.lang)) || vs.find(v => /^zh/i.test(v.lang));
+}
+function setReadBtn() { const b = document.getElementById("readBtn"); if (b) b.textContent = reading ? "⏹ 停止朗讀" : "🔊 朗讀"; }
+function stopRead() {
+  reading = false;
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+  document.querySelectorAll(".para.reading,.cover.reading").forEach(x => x.classList.remove("reading"));
+  setReadBtn();
+}
+function startRead() {
+  if (!("speechSynthesis" in window)) { alert("這個瀏覽器不支援朗讀，請改用 Chrome 或 Edge。"); return; }
+  const parts = [{ el: document.querySelector("#book .cover"), text: (S.title || "我的部件獸故事") + (S.author ? "。作者，" + S.author + "。" : "。") }];
+  for (const k of stageKeys()) {
+    const body = (S.text[k]?.o || "").trim();
+    if (body) parts.push({ el: document.getElementById("rd" + k), text: body });
+  }
+  if (parts.length === 1) { alert("故事還沒有內容喔！先到「寫大綱」寫一寫。"); return; }
+  reading = true; setReadBtn();
+  const voice = zhVoice();
+  let i = 0;
+  const next = () => {
+    document.querySelectorAll(".para.reading,.cover.reading").forEach(x => x.classList.remove("reading"));
+    if (!reading || i >= parts.length) { stopRead(); return; }
+    const p = parts[i++];
+    p.el.classList.add("reading");
+    p.el.scrollIntoView({ behavior: "smooth", block: "center" });
+    const u = new SpeechSynthesisUtterance(p.text);
+    u.lang = voice ? voice.lang : "zh-TW"; if (voice) u.voice = voice;
+    u.rate = 0.9;
+    u.onend = next; u.onerror = next;
+    speechSynthesis.speak(u);
+  };
+  speechSynthesis.cancel();
+  next();
+}
+document.addEventListener("click", e => { if (e.target.id === "readBtn") reading ? stopRead() : startRead(); });
+if ("speechSynthesis" in window) speechSynthesis.getVoices();
+
+// ---------- save / load / reset ----------
+document.getElementById("resetBtn").onclick = () => {
+  if (!confirm("確定要清空所有角色和大綱，重新開始嗎？")) return;
+  S = blank(); save(); drawModes(); drawTheme(); go(1);      // blank(): 自訂主題, 三幕劇
+};
+
+updateOk();
+drawModes();
+drawTheme();
+go(location.hash === "#story" ? 3 : 1);
+</script>
+</body>
+</html>
